@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "Superstore_Enterprise_BI"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "9f3c7e1a-4b2d-4c8f-9e12-7a6b5c4d3e21"
+  }
+}

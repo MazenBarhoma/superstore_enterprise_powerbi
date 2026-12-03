@@ -1,0 +1,38 @@
+/// Customer dimension at Customer ID grain (793 unique customers)
+table Customer
+	lineageTag: 3a921481-0858-4266-acba-57b166406adb
+
+	/// Unique customer identifier
+	column 'Customer ID'
+		dataType: string
+		lineageTag: 41c6e65f-b08f-4d0b-84e1-b328a0244a83
+		sourceColumn: Customer ID
+
+	/// Customer full name
+	column 'Customer Name'
+		dataType: string
+		lineageTag: be806ef6-0a72-4d91-b1bc-8a526d215d6d
+		sourceColumn: Customer Name
+
+	/// Customer business segment (Consumer, Corporate, Home Office)
+	column Segment
+		dataType: string
+		lineageTag: 74262d81-11c7-473a-a882-162f8afd6dea
+		sourceColumn: Segment
+
+	partition Customer = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelFilePath), null, true),
+				    OrdersSheet = Table.SelectRows(Source, each [Name] = "Orders" or [Name] = "Orders$"){0}[Data],
+				    PromotedHeaders = Table.PromoteHeaders(OrdersSheet, [PromoteAllScalars=true]),
+				    NonBlankOrders = Table.SelectRows(PromotedHeaders, each [Order ID] <> null and Text.Trim(Text.From([Order ID])) <> ""),
+				    SelectedCols = Table.SelectColumns(NonBlankOrders, {"Customer ID", "Customer Name", "Segment"}),
+				    TypedCols = Table.TransformColumnTypes(SelectedCols, {{"Customer ID", type text}, {"Customer Name", type text}, {"Segment", type text}}),
+				    TrimmedCols = Table.TransformColumns(TypedCols, {{"Customer ID", Text.Trim, type text}, {"Customer Name", Text.Trim, type text}, {"Segment", Text.Trim, type text}}),
+				    DistinctCustomers = Table.Distinct(TrimmedCols, {"Customer ID"}),
+				    SortedCustomers = Table.Sort(DistinctCustomers, {{"Customer ID", Order.Ascending}})
+				in
+				    SortedCustomers
+

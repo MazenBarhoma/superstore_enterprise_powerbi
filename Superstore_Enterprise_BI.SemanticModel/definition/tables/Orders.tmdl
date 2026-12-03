@@ -1,0 +1,488 @@
+/// Order line-item fact table deduplicated (9,993 rows) with surrogate keys, return flags, and incremental refresh filter
+table Orders
+	lineageTag: 812d4ed8-a609-4097-ac87-f739dd525cb3
+
+	/// Sum of line-item sales revenue across the current filter context
+	measure 'Total Sales' = SUM('Orders'[Sales])
+		formatString: $#,##0.00
+		displayFolder: 01 Sales & Profit
+		lineageTag: 53e4e9c0-b373-423d-b44f-4c05d8e45115
+
+	/// Sum of net line-item profit across the current filter context
+	measure 'Total Profit' = SUM('Orders'[Profit])
+		formatString: $#,##0.00
+		displayFolder: 01 Sales & Profit
+		lineageTag: 6f0a2104-f2ee-4f74-be51-b683edc0b3df
+
+	/// Sum of derived product and discount cost (Sales minus Profit)
+	measure 'Total Cost' = SUM('Orders'[Estimated Cost])
+		formatString: $#,##0.00
+		displayFolder: 01 Sales & Profit
+		lineageTag: 3bb394eb-2c55-4316-a4fe-2949a1cdd9c0
+
+	/// Operating profit margin percentage computed safely via DIVIDE([Total Profit], [Total Sales])
+	measure 'Profit Margin %' = DIVIDE([Total Profit], [Total Sales])
+		formatString: 0.0%
+		displayFolder: 01 Sales & Profit
+		lineageTag: dafc3e0d-1ee0-45fe-bf40-ef3f09e11707
+
+	/// Total number of units sold across all order lines
+	measure 'Total Quantity' = SUM('Orders'[Quantity])
+		formatString: #,##0
+		displayFolder: 01 Sales & Profit
+		lineageTag: 0453ee85-bcbb-4970-a94f-c9ebce7b3c8a
+
+	/// Average line-item discount rate across the current filter context
+	measure 'Avg Discount %' = AVERAGE('Orders'[Discount])
+		formatString: 0.0%
+		displayFolder: 01 Sales & Profit
+		lineageTag: 8efd5cd9-08e9-4200-bb13-61e6e25a1fc6
+
+	/// Sales revenue generated on loss-making order lines (Profit < 0)
+	measure 'Loss-Making Sales' =
+			CALCULATE(
+			    [Total Sales],
+			    KEEPFILTERS('Orders'[Profitability Status] = "Loss-Making")
+			)
+		formatString: $#,##0.00
+		displayFolder: 01 Sales & Profit
+		lineageTag: 77a4ff3f-6223-472d-bba2-521b4d5bea1d
+
+	/// Absolute dollar loss incurred on unprofitable order lines (negative profit lines)
+	measure 'Loss Amount' =
+			CALCULATE(
+			    [Total Profit],
+			    KEEPFILTERS('Orders'[Profitability Status] = "Loss-Making")
+			)
+		formatString: $#,##0.00
+		displayFolder: 01 Sales & Profit
+		lineageTag: a20e7339-b547-43a8-b491-465074df2f21
+
+	/// Total Sales for the parallel prior-year period using SAMEPERIODLASTYEAR
+	measure 'Sales PY' =
+			CALCULATE(
+			    [Total Sales],
+			    SAMEPERIODLASTYEAR('Date'[Date])
+			)
+		formatString: $#,##0.00
+		displayFolder: 02 Time Intelligence
+		lineageTag: b2860678-c958-45c2-bfbb-eb91849b88c9
+
+	/// Year-over-year dollar variance in Sales compared to the prior year
+	measure 'Sales YoY $' =
+			VAR _CurrentSales = [Total Sales]
+			VAR _PriorSales = [Sales PY]
+			RETURN
+			IF(
+			    NOT ISBLANK(_PriorSales) && NOT ISBLANK(_CurrentSales),
+			    _CurrentSales - _PriorSales
+			)
+		formatString: +$#,##0;-$#,##0;$0
+		displayFolder: 02 Time Intelligence
+		lineageTag: ac2981e6-fddd-44ac-a3d9-1d0e20260e6e
+
+	/// Year-over-year percentage growth in Sales compared to the prior year
+	measure 'Sales YoY %' =
+			VAR _PriorSales = [Sales PY]
+			RETURN
+			DIVIDE([Total Sales] - _PriorSales, _PriorSales)
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 02 Time Intelligence
+		lineageTag: 7fcb6f0a-e7fb-4665-b7b8-62195b722471
+
+	/// Total Profit for the parallel prior-year period using SAMEPERIODLASTYEAR
+	measure 'Profit PY' =
+			CALCULATE(
+			    [Total Profit],
+			    SAMEPERIODLASTYEAR('Date'[Date])
+			)
+		formatString: $#,##0.00
+		displayFolder: 02 Time Intelligence
+		lineageTag: efbeff61-f1ba-4b36-b339-79f5a0e019be
+
+	/// Year-over-year percentage growth in Profit compared to the prior year
+	measure 'Profit YoY %' =
+			VAR _PriorProfit = [Profit PY]
+			RETURN
+			DIVIDE([Total Profit] - _PriorProfit, ABS(_PriorProfit))
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 02 Time Intelligence
+		lineageTag: b1982808-5154-48f9-bed2-f26d38f78141
+
+	/// Cumulative Year-to-Date Sales evaluated over the Date dimension
+	measure 'Sales YTD' = TOTALYTD([Total Sales], 'Date'[Date])
+		formatString: $#,##0.00
+		displayFolder: 02 Time Intelligence
+		lineageTag: 01371826-1e1b-48d8-9d84-49b72b9daf86
+
+	/// Cumulative Quarter-to-Date Sales evaluated over the Date dimension
+	measure 'Sales QTD' = TOTALQTD([Total Sales], 'Date'[Date])
+		formatString: $#,##0.00
+		displayFolder: 02 Time Intelligence
+		lineageTag: cbc19234-546e-4081-a0f6-cc09838d1e6a
+
+	/// Rolling 3-month trailing Sales window using DATESINPERIOD(-3, MONTH)
+	measure 'Sales Rolling 3M' =
+			VAR _MaxDate = MAX('Date'[Date])
+			RETURN
+			IF(
+			    NOT ISBLANK([Total Sales]),
+			    CALCULATE(
+			        [Total Sales],
+			        DATESINPERIOD('Date'[Date], _MaxDate, -3, MONTH)
+			    )
+			)
+		formatString: $#,##0.00
+		displayFolder: 02 Time Intelligence
+		lineageTag: 88e4778c-74cb-4b61-afb1-e1142b68e273
+
+	/// Total Sales attributed by Ship Date via the inactive Orders[Ship Date] -> Date[Date] relationship
+	measure 'Shipped Sales' =
+			CALCULATE(
+			    [Total Sales],
+			    USERELATIONSHIP('Orders'[Ship Date], 'Date'[Date])
+			)
+		formatString: $#,##0.00
+		displayFolder: 02 Time Intelligence
+		lineageTag: 034b7bac-ccd3-4056-883e-3e5299613661
+
+	/// Count of distinct orders (Order ID) in the current filter context
+	measure 'Total Orders' = DISTINCTCOUNT('Orders'[Order ID])
+		formatString: #,##0
+		displayFolder: 03 Customer & Orders
+		lineageTag: 511cb8d2-8b4a-48be-8123-a1959fdccc85
+
+	/// Count of distinct active customers (Customer ID) who placed an order in the current filter context
+	measure 'Total Customers' = DISTINCTCOUNT('Orders'[Customer ID])
+		formatString: #,##0
+		displayFolder: 03 Customer & Orders
+		lineageTag: e5728ba9-61bb-4c49-bfee-dcc19b90d7d4
+
+	/// Average revenue per distinct order (Total Sales divided by Total Orders)
+	measure 'Avg Order Value' = DIVIDE([Total Sales], [Total Orders])
+		formatString: $#,##0.00
+		displayFolder: 03 Customer & Orders
+		lineageTag: eae4d5be-8da3-4da6-9e84-75824915aec1
+
+	/// Active customers whose first-ever order date falls inside the selected Date window
+	measure 'New Customers' =
+			VAR _MinDate = MIN('Date'[Date])
+			VAR _MaxDate = MAX('Date'[Date])
+			RETURN
+			COUNTROWS(
+			    FILTER(
+			        VALUES('Orders'[Customer ID]),
+			        VAR _FirstOrder = CALCULATE(MIN('Orders'[Order Date]), REMOVEFILTERS('Date'))
+			        RETURN _FirstOrder >= _MinDate && _FirstOrder <= _MaxDate
+			    )
+			)
+		formatString: #,##0
+		displayFolder: 03 Customer & Orders
+		lineageTag: b880efed-fcd8-49eb-878d-49e5a6c08772
+
+	/// Active customers whose first-ever order occurred prior to the selected Date window start
+	measure 'Returning Customers' =
+			VAR _MinDate = MIN('Date'[Date])
+			RETURN
+			COUNTROWS(
+			    FILTER(
+			        VALUES('Orders'[Customer ID]),
+			        VAR _FirstOrder = CALCULATE(MIN('Orders'[Order Date]), REMOVEFILTERS('Date'))
+			        RETURN _FirstOrder < _MinDate
+			    )
+			)
+		formatString: #,##0
+		displayFolder: 03 Customer & Orders
+		lineageTag: 4962452b-5e3b-4578-88d7-d26868847abd
+
+	/// Customers who placed 2 or more distinct orders within the current filter context
+	measure 'Repeat Customers' =
+			COUNTROWS(
+			    FILTER(
+			        VALUES('Orders'[Customer ID]),
+			        CALCULATE(DISTINCTCOUNT('Orders'[Order ID])) >= 2
+			    )
+			)
+		formatString: #,##0
+		displayFolder: 03 Customer & Orders
+		lineageTag: d40bac4d-6f58-4950-a0ab-1faab58f1bb4
+
+	/// Share of active customers who placed 2 or more distinct orders in the current filter context
+	measure 'Repeat Customer Rate %' = DIVIDE([Repeat Customers], [Total Customers])
+		formatString: 0.0%
+		displayFolder: 03 Customer & Orders
+		lineageTag: 59dcfba3-0eb9-472f-97b5-810107ddf17b
+
+	/// Count of distinct orders flagged as returned in the deduplicated Returns dataset
+	measure 'Returned Orders' =
+			CALCULATE(
+			    [Total Orders],
+			    KEEPFILTERS('Orders'[Is Returned] = "Yes")
+			)
+		formatString: #,##0
+		displayFolder: 04 Operations & Returns
+		lineageTag: 06cf5d8b-2617-4491-b46c-c0402b5f8ff5
+
+	/// Percentage of distinct orders that were returned
+	measure 'Return Rate %' = DIVIDE([Returned Orders], [Total Orders])
+		formatString: 0.0%
+		displayFolder: 04 Operations & Returns
+		lineageTag: 21a6f9a5-b0e7-48fa-9817-d2215a81a5ef
+
+	/// Total Sales revenue associated with returned orders
+	measure 'Returned Sales' =
+			CALCULATE(
+			    [Total Sales],
+			    KEEPFILTERS('Orders'[Is Returned] = "Yes")
+			)
+		formatString: $#,##0.00
+		displayFolder: 04 Operations & Returns
+		lineageTag: a8b1929e-00e4-439e-8c9d-70981046ef7c
+
+	/// Average calendar days between Order Date and Ship Date across order lines
+	measure 'Avg Shipping Days' = AVERAGE('Orders'[Shipping Days])
+		formatString: 0.00
+		displayFolder: 04 Operations & Returns
+		lineageTag: 05956bd9-e1ab-4557-93f6-5a17b70513e2
+
+	/// Distinct orders shipped within the contracted SLA Days defined in Ship_Mode_SLA.csv
+	measure 'On-Time Orders' =
+			CALCULATE(
+			    DISTINCTCOUNT('Orders'[Order ID]),
+			    FILTER(
+			        'Orders',
+			        'Orders'[Shipping Days] <= RELATED('Ship Mode'[SLA Days])
+			    )
+			)
+		formatString: #,##0
+		displayFolder: 04 Operations & Returns
+		lineageTag: b7d89185-7f9f-45f2-a514-532a8aed3448
+
+	/// Percentage of distinct orders shipped on or before their Ship Mode SLA target
+	measure 'On-Time Delivery %' = DIVIDE([On-Time Orders], [Total Orders])
+		formatString: 0.0%
+		displayFolder: 04 Operations & Returns
+		lineageTag: dbc52efc-12bf-4a7a-bb4c-f605adc98733
+
+	/// Dynamic hex color returning emerald green for non-negative profit and crimson red for losses
+	measure 'Profit Bar Color' = IF([Total Profit] >= 0, "#059669", "#DC2626")
+		isHidden
+		displayFolder: 05 Formatting Helpers
+		lineageTag: efb20aff-f1c3-49c2-a412-e2eec634f6d8
+
+	/// Dynamic hex color returning emerald green for non-negative YoY growth and crimson red for decline
+	measure 'Sales YoY Color' = IF([Sales YoY %] >= 0, "#059669", "#DC2626")
+		isHidden
+		displayFolder: 05 Formatting Helpers
+		lineageTag: 357114f7-d7ec-46ce-bf77-6c50574a5a52
+
+	/// Dynamic tooltip header: name(s) of the hovered data point (Sub-Category, Category, Discount Band, Ship Mode, Segment, Region, Year-Month)
+	measure 'Tooltip Title' =
+			VAR _parts =
+			    FILTER (
+			        {
+			            ( 1, IF ( ISFILTERED ( 'Product'[Sub-Category] ), SELECTEDVALUE ( 'Product'[Sub-Category] ) ) ),
+			            ( 2, IF ( ISFILTERED ( 'Product'[Category] ), SELECTEDVALUE ( 'Product'[Category] ) ) ),
+			            ( 3, IF ( ISFILTERED ( 'Orders'[Discount Band] ), SELECTEDVALUE ( 'Orders'[Discount Band] ) ) ),
+			            ( 4, IF ( ISFILTERED ( 'Ship Mode'[Ship Mode] ), SELECTEDVALUE ( 'Ship Mode'[Ship Mode] ) ) ),
+			            ( 5, IF ( ISFILTERED ( 'Customer'[Segment] ), SELECTEDVALUE ( 'Customer'[Segment] ) ) ),
+			            ( 6, IF ( ISFILTERED ( 'Geography'[Region] ), SELECTEDVALUE ( 'Geography'[Region] ) ) ),
+			            ( 7, IF ( ISFILTERED ( 'Date'[Year-Month] ), SELECTEDVALUE ( 'Date'[Year-Month] ) ) )
+			        },
+			        NOT ISBLANK ( [Value2] )
+			    )
+			RETURN
+			    IF (
+			        ISEMPTY ( _parts ),
+			        "Quick Performance Snapshot",
+			        CONCATENATEX ( _parts, [Value2], " | ", [Value1], ASC )
+			    )
+		displayFolder: 05 Formatting Helpers
+		lineageTag: 6f1c2a0e-7d4b-4b8e-9a51-3c2e8f0d9b17
+
+	/// Order identifier (order-line grain in Orders fact table)
+	column 'Order ID'
+		dataType: string
+		lineageTag: 4870cb42-22e3-4a0e-99b7-2ffc019243e9
+		sourceColumn: Order ID
+
+	/// Order placement date (active FK to Date)
+	column 'Order Date'
+		dataType: dateTime
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 9c6895cf-d641-4049-9f3e-4d1d4869c976
+		sourceColumn: Order Date
+
+	/// Shipment date (inactive FK to Date activated by Shipped Sales)
+	column 'Ship Date'
+		dataType: dateTime
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 41a55378-0800-4a01-85db-a707c154ae12
+		sourceColumn: Ship Date
+
+	/// Foreign key to Customer dimension
+	column 'Customer ID'
+		dataType: string
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 5d3905b4-dc33-4044-bae6-9227863a894e
+		sourceColumn: Customer ID
+
+	/// Foreign key to Product dimension
+	column ProductKey
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 944ba38a-3d8a-4d63-98fe-430c23cdc983
+		summarizeBy: none
+		sourceColumn: ProductKey
+
+	/// Foreign key to Geography dimension
+	column GeographyKey
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: a568a948-ff60-42d9-9e52-03a4addac970
+		summarizeBy: none
+		sourceColumn: GeographyKey
+
+	/// Foreign key to Ship Mode dimension
+	column ShipModeKey
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: d2b9d214-e73b-4f5c-9125-e0d5cece803e
+		summarizeBy: none
+		sourceColumn: ShipModeKey
+
+	/// Line-item sales revenue (hidden; aggregated via Total Sales measure)
+	column Sales
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 52d49745-4ae9-4a97-92ce-12c9ea0acbf0
+		sourceColumn: Sales
+
+	/// Line-item unit quantity (hidden; aggregated via Total Quantity measure)
+	column Quantity
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 298c50ac-62b8-4a58-91b8-81e2dfed04a8
+		sourceColumn: Quantity
+
+	/// Line-item discount rate 0.0-0.8 (hidden; aggregated via Avg Discount % measure)
+	column Discount
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 1861b5f2-0bad-407a-9b2d-702d5a2b85dc
+		sourceColumn: Discount
+
+	/// Line-item profit/loss amount (hidden; aggregated via Total Profit measure)
+	column Profit
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 65f1a0d7-cfcf-44e7-adc3-d91d1557e3c2
+		sourceColumn: Profit
+
+	/// Derived cost = Sales - Profit (hidden; aggregated via Total Cost measure)
+	column 'Estimated Cost'
+		dataType: decimal
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 63cc0f86-a9f8-479a-ad9e-e4acca18f19d
+		sourceColumn: Estimated Cost
+
+	/// Days elapsed between Order Date and Ship Date (hidden; aggregated via Avg Shipping Days)
+	column 'Shipping Days'
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 28917971-6cc1-4509-a185-2485d93ca212
+		sourceColumn: Shipping Days
+
+	/// Order return flag derived from deduplicated Returns sheet (Yes/No)
+	column 'Is Returned'
+		dataType: string
+		lineageTag: 2d2b9cb8-262c-44fb-95d8-fcfab2a80f9e
+		sourceColumn: Is Returned
+
+	/// Discount tier bucket for margin erosion analysis
+	column 'Discount Band'
+		dataType: string
+		lineageTag: e9a93be6-746a-4ae3-bae3-2b6b897df899
+		sourceColumn: Discount Band
+		sortByColumn: 'Discount Band Sort'
+
+	/// Sort index (1-4) for Discount Band
+	column 'Discount Band Sort'
+		dataType: int64
+		isHidden
+		lineageTag: c7e11780-8ae0-4c22-ae43-dcfb58cc74bc
+		summarizeBy: none
+		sourceColumn: Discount Band Sort
+
+	/// Line-item profitability classification (Profitable, Break-Even, Loss-Making)
+	column 'Profitability Status'
+		dataType: string
+		lineageTag: 8b788750-fc64-4fe0-842e-46cdf6dc4b18
+		sourceColumn: Profitability Status
+
+	partition Orders = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelFilePath), null, true),
+				    OrdersSheet = Table.SelectRows(Source, each [Name] = "Orders" or [Name] = "Orders$"){0}[Data],
+				    PromotedOrdersRaw = Table.PromoteHeaders(OrdersSheet, [PromoteAllScalars=true]),
+				    PromotedOrders = Table.SelectRows(PromotedOrdersRaw, each [Order ID] <> null and Text.Trim(Text.From([Order ID])) <> ""),
+				    ProdCols = Table.SelectColumns(PromotedOrders, {"Product ID", "Product Name", "Category", "Sub-Category"}),
+				    ProdTyped = Table.TransformColumnTypes(ProdCols, {{"Product ID", type text}, {"Product Name", type text}, {"Category", type text}, {"Sub-Category", type text}}),
+				    ProdTrimmed = Table.TransformColumns(ProdTyped, {{"Product ID", Text.Trim, type text}, {"Product Name", Text.Trim, type text}, {"Category", Text.Trim, type text}, {"Sub-Category", Text.Trim, type text}}),
+				    ProdDistinct = Table.Distinct(ProdTrimmed),
+				    ProdSorted = Table.Sort(ProdDistinct, {{"Product ID", Order.Ascending}, {"Product Name", Order.Ascending}, {"Category", Order.Ascending}, {"Sub-Category", Order.Ascending}}),
+				    ProductLookup = Table.AddIndexColumn(ProdSorted, "ProductKey", 1, 1, Int64.Type),
+				    GeoCols = Table.SelectColumns(PromotedOrders, {"Country/Region", "Region", "State", "City", "Postal Code"}),
+				    GeoRenamed = Table.RenameColumns(GeoCols, {{"Country/Region", "Country"}}),
+				    GeoTyped = Table.TransformColumnTypes(GeoRenamed, {{"Country", type text}, {"Region", type text}, {"State", type text}, {"City", type text}, {"Postal Code", Int64.Type}}),
+				    GeoPostal = Table.TransformColumns(GeoTyped, {{"Postal Code", each if _ = null then "05401" else Text.PadStart(Text.From(_), 5, "0"), type text}}),
+				    GeoTrimmed = Table.TransformColumns(GeoPostal, {{"Country", Text.Trim, type text}, {"Region", Text.Trim, type text}, {"State", Text.Trim, type text}, {"City", Text.Trim, type text}}),
+				    GeoDistinct = Table.Distinct(GeoTrimmed),
+				    GeoSorted = Table.Sort(GeoDistinct, {{"Country", Order.Ascending}, {"Region", Order.Ascending}, {"State", Order.Ascending}, {"City", Order.Ascending}, {"Postal Code", Order.Ascending}}),
+				    GeoLookup = Table.AddIndexColumn(GeoSorted, "GeographyKey", 1, 1, Int64.Type),
+				    ReturnsSheet = Table.SelectRows(Source, each [Name] = "Returns" or [Name] = "Returns$"){0}[Data],
+				    PromotedReturnsRaw = Table.PromoteHeaders(ReturnsSheet, [PromoteAllScalars=true]),
+				    PromotedReturns = Table.SelectRows(PromotedReturnsRaw, each [Order ID] <> null and Text.Trim(Text.From([Order ID])) <> ""),
+				    ReturnsSelected = Table.SelectColumns(PromotedReturns, {"Order ID"}),
+				    ReturnsTyped = Table.TransformColumnTypes(ReturnsSelected, {{"Order ID", type text}}),
+				    ReturnsTrimmed = Table.TransformColumns(ReturnsTyped, {{"Order ID", Text.Trim, type text}}),
+				    ReturnsDistinct = Table.Distinct(ReturnsTrimmed, {"Order ID"}),
+				    ReturnsLookup = Table.AddColumn(ReturnsDistinct, "Is Returned", each "Yes", type text),
+				    NoRowId = Table.RemoveColumns(PromotedOrders, {"Row ID"}),
+				    RenamedCountry = Table.RenameColumns(NoRowId, {{"Country/Region", "Country"}}),
+				    TypedOrders = Table.TransformColumnTypes(RenamedCountry, {{"Order ID", type text}, {"Order Date", type datetime}, {"Ship Date", type datetime}, {"Ship Mode", type text}, {"Customer ID", type text}, {"Customer Name", type text}, {"Segment", type text}, {"Country", type text}, {"City", type text}, {"State", type text}, {"Postal Code", Int64.Type}, {"Region", type text}, {"Product ID", type text}, {"Category", type text}, {"Sub-Category", type text}, {"Product Name", type text}, {"Sales", Currency.Type}, {"Quantity", Int64.Type}, {"Discount", Currency.Type}, {"Profit", Currency.Type}}),
+				    CleanPostal = Table.TransformColumns(TypedOrders, {{"Postal Code", each if _ = null then "05401" else Text.PadStart(Text.From(_), 5, "0"), type text}}),
+				    TrimmedOrders = Table.TransformColumns(CleanPostal, {{"Order ID", Text.Trim, type text}, {"Ship Mode", Text.Trim, type text}, {"Customer ID", Text.Trim, type text}, {"Country", Text.Trim, type text}, {"City", Text.Trim, type text}, {"State", Text.Trim, type text}, {"Region", Text.Trim, type text}, {"Product ID", Text.Trim, type text}, {"Category", Text.Trim, type text}, {"Sub-Category", Text.Trim, type text}, {"Product Name", Text.Trim, type text}}),
+				    DeduplicatedOrders = Table.Distinct(TrimmedOrders),
+				    IncrementalFiltered = Table.SelectRows(DeduplicatedOrders, each [Order Date] >= RangeStart and [Order Date] < RangeEnd),
+				    MergedProduct = Table.NestedJoin(IncrementalFiltered, {"Product ID", "Product Name", "Category", "Sub-Category"}, ProductLookup, {"Product ID", "Product Name", "Category", "Sub-Category"}, "ProdMatch", JoinKind.LeftOuter),
+				    ExpandedProduct = Table.ExpandTableColumn(MergedProduct, "ProdMatch", {"ProductKey"}, {"ProductKey"}),
+				    MergedGeo = Table.NestedJoin(ExpandedProduct, {"Country", "Region", "State", "City", "Postal Code"}, GeoLookup, {"Country", "Region", "State", "City", "Postal Code"}, "GeoMatch", JoinKind.LeftOuter),
+				    ExpandedGeo = Table.ExpandTableColumn(MergedGeo, "GeoMatch", {"GeographyKey"}, {"GeographyKey"}),
+				    MergedReturns = Table.NestedJoin(ExpandedGeo, {"Order ID"}, ReturnsLookup, {"Order ID"}, "RetMatch", JoinKind.LeftOuter),
+				    ExpandedReturns = Table.ExpandTableColumn(MergedReturns, "RetMatch", {"Is Returned"}, {"Is Returned"}),
+				    FilledReturns = Table.ReplaceValue(ExpandedReturns, null, "No", Replacer.ReplaceValue, {"Is Returned"}),
+				    AddedShipModeKey = Table.AddColumn(FilledReturns, "ShipModeKey", each if [Ship Mode] = "Same Day" then 1 else if [Ship Mode] = "First Class" then 2 else if [Ship Mode] = "Second Class" then 3 else 4, Int64.Type),
+				    AddedCost = Table.AddColumn(AddedShipModeKey, "Estimated Cost", each [Sales] - [Profit], Currency.Type),
+				    AddedShipDays = Table.AddColumn(AddedCost, "Shipping Days", each Duration.Days(Date.From([Ship Date]) - Date.From([Order Date])), Int64.Type),
+				    AddedDiscountBand = Table.AddColumn(AddedShipDays, "Discount Band", each if [Discount] = 0 then "No Discount" else if [Discount] <= 0.15 then "Low (1-15%)" else if [Discount] <= 0.30 then "Medium (16-30%)" else "High (>30%)", type text),
+				    AddedDiscountSort = Table.AddColumn(AddedDiscountBand, "Discount Band Sort", each if [Discount] = 0 then 1 else if [Discount] <= 0.15 then 2 else if [Discount] <= 0.30 then 3 else 4, Int64.Type),
+				    AddedProfitStatus = Table.AddColumn(AddedDiscountSort, "Profitability Status", each if [Profit] > 0 then "Profitable" else if [Profit] = 0 then "Break-Even" else "Loss-Making", type text),
+				    FinalCols = Table.SelectColumns(AddedProfitStatus, {"Order ID", "Order Date", "Ship Date", "Customer ID", "ProductKey", "GeographyKey", "ShipModeKey", "Sales", "Quantity", "Discount", "Profit", "Estimated Cost", "Shipping Days", "Is Returned", "Discount Band", "Discount Band Sort", "Profitability Status"})
+				in
+				    FinalCols
+

@@ -1,0 +1,105 @@
+/// Geography dimension enriched with Regional Manager and UPN email from People sheet
+table Geography
+	lineageTag: b83b5c16-e7f6-4fa5-ac79-37f6eadc48cf
+
+	/// Surrogate key for unique geography combination
+	column GeographyKey
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: ddbca045-bbf6-4762-971d-5930a3dcd7d3
+		summarizeBy: none
+		sourceColumn: GeographyKey
+
+	/// Country/Region name (United States)
+	column Country
+		dataType: string
+		lineageTag: a1c0f605-76a0-4a1f-b910-bd7765da166d
+		dataCategory: Country
+		sourceColumn: Country
+
+	/// US sales region (West, East, Central, South) used for RLS filtering
+	column Region
+		dataType: string
+		lineageTag: 91a18f7a-444a-44d9-ae36-f92a80880d85
+		sourceColumn: Region
+
+	/// US state name (49 states)
+	column State
+		dataType: string
+		lineageTag: 19898cf9-084a-4dae-a2ab-e6244a73161d
+		dataCategory: StateOrProvince
+		sourceColumn: State
+
+	/// US city name (531 cities)
+	column City
+		dataType: string
+		lineageTag: 07ac190f-fe36-482c-8c0b-cd3f9ad1f2d6
+		dataCategory: City
+		sourceColumn: City
+
+	/// Zero-padded 5-digit US ZIP code (Burlington VT missing codes imputed as 05401)
+	column 'Postal Code'
+		dataType: string
+		lineageTag: 047533be-49cf-4ce5-898b-4c369a0de09b
+		dataCategory: PostalCode
+		sourceColumn: Postal Code
+
+	/// Regional Sales Manager joined from People sheet
+	column 'Regional Manager'
+		dataType: string
+		lineageTag: 4a7c030a-c44a-48b2-998e-9e87ef6dffc7
+		sourceColumn: Regional Manager
+
+	/// Derived corporate UPN email for Dynamic Row-Level Security matching USERPRINCIPALNAME()
+	column 'Manager Email'
+		dataType: string
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: c6f516dc-91d9-4255-a12e-4ff07441fe44
+		sourceColumn: Manager Email
+
+	/// Geographic drill-down hierarchy (Region -> State -> City)
+	hierarchy 'Geography Hierarchy'
+		lineageTag: 73022df0-a0ed-46fa-acb2-ca1f3e1b98ad
+
+		level Region
+			lineageTag: 8002de7f-4c04-4307-9544-5e4f27a56ef5
+			column: Region
+
+		level State
+			lineageTag: a0542f50-38d7-4fe7-8887-cfd0b37e011d
+			column: State
+
+		level City
+			lineageTag: 2968d63c-70f0-47f7-a85b-e088268dbd8a
+			column: City
+
+	partition Geography = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelFilePath), null, true),
+				    OrdersSheet = Table.SelectRows(Source, each [Name] = "Orders" or [Name] = "Orders$"){0}[Data],
+				    PromotedOrders = Table.PromoteHeaders(OrdersSheet, [PromoteAllScalars=true]),
+				    NonBlankOrders = Table.SelectRows(PromotedOrders, each [Order ID] <> null and Text.Trim(Text.From([Order ID])) <> ""),
+				    SelectedGeo = Table.SelectColumns(NonBlankOrders, {"Country/Region", "Region", "State", "City", "Postal Code"}),
+				    RenamedCountry = Table.RenameColumns(SelectedGeo, {{"Country/Region", "Country"}}),
+				    TypedGeo = Table.TransformColumnTypes(RenamedCountry, {{"Country", type text}, {"Region", type text}, {"State", type text}, {"City", type text}, {"Postal Code", Int64.Type}}),
+				    CleanPostal = Table.TransformColumns(TypedGeo, {{"Postal Code", each if _ = null then "05401" else Text.PadStart(Text.From(_), 5, "0"), type text}}),
+				    TrimmedGeo = Table.TransformColumns(CleanPostal, {{"Country", Text.Trim, type text}, {"Region", Text.Trim, type text}, {"State", Text.Trim, type text}, {"City", Text.Trim, type text}}),
+				    DistinctGeo = Table.Distinct(TrimmedGeo),
+				    PeopleSheet = Table.SelectRows(Source, each [Name] = "People" or [Name] = "People$"){0}[Data],
+				    PromotedPeople = Table.PromoteHeaders(PeopleSheet, [PromoteAllScalars=true]),
+				    NonBlankPeople = Table.SelectRows(PromotedPeople, each [Region] <> null and Text.Trim(Text.From([Region])) <> ""),
+				    TypedPeople = Table.TransformColumnTypes(NonBlankPeople, {{"Person", type text}, {"Region", type text}}),
+				    RenamedPeople = Table.RenameColumns(TypedPeople, {{"Person", "Regional Manager"}}),
+				    MergedPeople = Table.NestedJoin(DistinctGeo, {"Region"}, RenamedPeople, {"Region"}, "PeopleMatch", JoinKind.LeftOuter),
+				    ExpandedPeople = Table.ExpandTableColumn(MergedPeople, "PeopleMatch", {"Regional Manager"}, {"Regional Manager"}),
+				    AddedEmail = Table.AddColumn(ExpandedPeople, "Manager Email", each Text.Lower(Text.Replace([Regional Manager], " ", ".")) & "@superstore.com", type text),
+				    SortedGeo = Table.Sort(AddedEmail, {{"Country", Order.Ascending}, {"Region", Order.Ascending}, {"State", Order.Ascending}, {"City", Order.Ascending}, {"Postal Code", Order.Ascending}}),
+				    AddedGeoKey = Table.AddIndexColumn(SortedGeo, "GeographyKey", 1, 1, Int64.Type),
+				    ReorderedGeo = Table.ReorderColumns(AddedGeoKey, {"GeographyKey", "Country", "Region", "State", "City", "Postal Code", "Regional Manager", "Manager Email"})
+				in
+				    ReorderedGeo
+

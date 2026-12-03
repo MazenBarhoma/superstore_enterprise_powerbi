@@ -1,0 +1,29 @@
+/// Enterprise Superstore Analytics Star Schema Semantic Model
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation PBI_ProTooling = ["MCP-PBIModeling","DevMode"]
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["Date","Ship Mode","Customer","Product","Geography","Orders","ExcelFilePath","SlaFilePath","RangeStart","RangeEnd"]
+
+ref table Date
+ref table 'Ship Mode'
+ref table Customer
+ref table Product
+ref table Geography
+ref table Orders
+
+ref role Region_West
+ref role Region_East
+ref role Region_Central
+ref role Region_South
+ref role Regional_Manager_Dynamic
+

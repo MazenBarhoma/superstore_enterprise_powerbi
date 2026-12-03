@@ -1,0 +1,37 @@
+/// Shipping mode dimension loaded from Ship_Mode_SLA.csv with contracted SLA days
+table 'Ship Mode'
+	lineageTag: 819e91c6-e43f-48ba-b882-d1fc4ce094fa
+
+	/// Surrogate key for shipping mode and sort order
+	column ShipModeKey
+		dataType: int64
+		isHidden
+		lineageTag: e9013e12-faea-49e7-8695-e631dfa82b0c
+		summarizeBy: none
+		sourceColumn: ShipModeKey
+
+	/// Shipping service tier (Same Day, First Class, Second Class, Standard Class)
+	column 'Ship Mode'
+		dataType: string
+		lineageTag: 0f4970b6-91e9-49de-b910-50a7b4d91339
+		sourceColumn: Ship Mode
+		sortByColumn: ShipModeKey
+
+	/// Contracted maximum shipping days SLA from Ship_Mode_SLA.csv
+	column 'SLA Days'
+		dataType: int64
+		formatString: 0
+		lineageTag: ca008031-354a-4437-914e-f0540f58e405
+		summarizeBy: none
+		sourceColumn: SLA Days
+
+	partition 'Ship Mode' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(SlaFilePath), [Delimiter=",", Columns=3, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {{"ShipModeKey", Int64.Type}, {"Ship Mode", type text}, {"SLA Days", Int64.Type}})
+				in
+				    ChangedType
+

@@ -1,0 +1,8 @@
+/// Static RLS role restricting visibility to Central region
+role Region_Central
+	modelPermission: read
+
+	tablePermission Geography = [Region] = "Central"
+
+	annotation PBI_Id = 05a1b75da5964e5582b3f8a1bab16545
+

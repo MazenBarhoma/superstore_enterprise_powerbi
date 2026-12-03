@@ -1,0 +1,100 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 816.39862341869014,
+            "y": 159.15942582328307
+          },
+          "nodeIndex": "Customer",
+          "nodeLineageTag": "3a921481-0858-4266-acba-57b166406adb",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 406.86308662632644,
+            "y": 652.08329733405139
+          },
+          "nodeIndex": "Date",
+          "nodeLineageTag": "9ccbf964-9eaa-42ee-b519-905d9888d2f1",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 299.72328191525264
+          },
+          "nodeIndex": "Geography",
+          "nodeLineageTag": "b83b5c16-e7f6-4fa5-ac79-37f6eadc48cf",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 529.36763423189245,
+            "y": 298.4220328069934
+          },
+          "nodeIndex": "Orders",
+          "nodeLineageTag": "812d4ed8-a609-4097-ac87-f739dd525cb3",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 298.06695171207389,
+            "y": -50
+          },
+          "nodeIndex": "Product",
+          "nodeLineageTag": "bacbacb7-3db3-4462-a728-05ec0ca363be",
+          "size": {
+            "height": 296,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 816.3960975013332,
+            "y": 589.17365703503276
+          },
+          "nodeIndex": "Ship Mode",
+          "nodeLineageTag": "819e91c6-e43f-48ba-b882-d1fc4ce094fa",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

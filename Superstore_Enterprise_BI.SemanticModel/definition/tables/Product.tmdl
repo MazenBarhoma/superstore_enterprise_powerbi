@@ -1,0 +1,71 @@
+/// Product dimension at unique (Product ID, Product Name) grain with surrogate ProductKey
+table Product
+	lineageTag: bacbacb7-3db3-4462-a728-05ec0ca363be
+
+	/// Deterministic surrogate key resolving duplicate Product IDs with multiple Product Names
+	column ProductKey
+		dataType: int64
+		isHidden
+		isAvailableInMdx: false
+		lineageTag: 71f87182-206f-4dde-8db2-6d23670fefe7
+		summarizeBy: none
+		sourceColumn: ProductKey
+
+	/// Source product identifier code
+	column 'Product ID'
+		dataType: string
+		lineageTag: 6c40e76d-666c-4670-b72a-4663609d3724
+		sourceColumn: Product ID
+
+	/// Product display name
+	column 'Product Name'
+		dataType: string
+		lineageTag: ba23fb11-dfe7-407c-9699-90744eff507c
+		sourceColumn: Product Name
+
+	/// Top-level product category (Furniture, Office Supplies, Technology)
+	column Category
+		dataType: string
+		lineageTag: 9424566f-c466-42d1-bd3f-a11a062bdde7
+		sourceColumn: Category
+
+	/// Product sub-category (17 sub-categories)
+	column Sub-Category
+		dataType: string
+		lineageTag: a778364a-dc03-421d-a50a-3cf3eca267cf
+		sourceColumn: Sub-Category
+
+	/// Product drill-down hierarchy (Category -> Sub-Category -> Product Name)
+	hierarchy 'Product Hierarchy'
+		lineageTag: dafc94fd-ad90-4c0f-9ed3-e8e6f578023d
+
+		level Category
+			lineageTag: 8525fd1d-2e87-4f50-a7f9-ee79e83e53bb
+			column: Category
+
+		level Sub-Category
+			lineageTag: 2bbb8154-b6a5-4ba0-9087-41856ed9f367
+			column: Sub-Category
+
+		level 'Product Name'
+			lineageTag: f69869ff-be51-418f-83bd-7749e7148f69
+			column: 'Product Name'
+
+	partition Product = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelFilePath), null, true),
+				    OrdersSheet = Table.SelectRows(Source, each [Name] = "Orders" or [Name] = "Orders$"){0}[Data],
+				    PromotedHeaders = Table.PromoteHeaders(OrdersSheet, [PromoteAllScalars=true]),
+				    NonBlankOrders = Table.SelectRows(PromotedHeaders, each [Order ID] <> null and Text.Trim(Text.From([Order ID])) <> ""),
+				    SelectedCols = Table.SelectColumns(NonBlankOrders, {"Product ID", "Product Name", "Category", "Sub-Category"}),
+				    TypedCols = Table.TransformColumnTypes(SelectedCols, {{"Product ID", type text}, {"Product Name", type text}, {"Category", type text}, {"Sub-Category", type text}}),
+				    TrimmedCols = Table.TransformColumns(TypedCols, {{"Product ID", Text.Trim, type text}, {"Product Name", Text.Trim, type text}, {"Category", Text.Trim, type text}, {"Sub-Category", Text.Trim, type text}}),
+				    DistinctProducts = Table.Distinct(TrimmedCols),
+				    SortedProducts = Table.Sort(DistinctProducts, {{"Product ID", Order.Ascending}, {"Product Name", Order.Ascending}, {"Category", Order.Ascending}, {"Sub-Category", Order.Ascending}}),
+				    AddedProductKey = Table.AddIndexColumn(SortedProducts, "ProductKey", 1, 1, Int64.Type),
+				    ReorderedCols = Table.ReorderColumns(AddedProductKey, {"ProductKey", "Product ID", "Product Name", "Category", "Sub-Category"})
+				in
+				    ReorderedCols
+

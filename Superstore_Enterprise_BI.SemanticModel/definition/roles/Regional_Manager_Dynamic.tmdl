@@ -1,0 +1,8 @@
+/// Dynamic RLS role matching logged-in user email via USERPRINCIPALNAME() against Regional Manager email
+role Regional_Manager_Dynamic
+	modelPermission: read
+
+	tablePermission Geography = [Manager Email] = USERPRINCIPALNAME()
+
+	annotation PBI_Id = 80ebefbaa4ad42d8902c1f8b4b3a1842
+

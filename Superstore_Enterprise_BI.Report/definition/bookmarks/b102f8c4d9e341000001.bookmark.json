@@ -1,0 +1,33 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/bookmark/2.2.0/schema.json",
+  "displayName": "Sales Trend View",
+  "name": "b102f8c4d9e341000001",
+  "options": {
+    "targetVisualNames": [
+      "p10300000000000a",
+      "p10300000000000b"
+    ],
+    "suppressActiveSection": true,
+    "suppressData": true
+  },
+  "explorationState": {
+    "version": "1.0",
+    "activeSection": "e2192e39c5714862b72b",
+    "sections": {
+      "e2192e39c5714862b72b": {
+        "visualContainers": {
+          "p10300000000000a": {
+            "singleVisual": {}
+          },
+          "p10300000000000b": {
+            "singleVisual": {
+              "display": {
+                "mode": "hidden"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

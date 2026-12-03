@@ -1,0 +1,8 @@
+/// Static RLS role restricting visibility to East region
+role Region_East
+	modelPermission: read
+
+	tablePermission Geography = [Region] = "East"
+
+	annotation PBI_Id = 345d23de35964938b95a771d916a8a70
+

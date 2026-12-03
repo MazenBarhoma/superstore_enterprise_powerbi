@@ -1,0 +1,24 @@
+/// Full file path to the primary Sample_Superstore_2019.xls workbook
+expression ExcelFilePath = "C:\mezona\Data analysis\DEPI Data Analysis\Technical\PowerBI Project\project two\Sample_Superstore_2019.xls" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: fce402e9-b40c-4170-af90-e08585325077
+
+	annotation PBI_ResultType = Text
+
+/// Full file path to the Ship_Mode_SLA.csv companion SLA source
+expression SlaFilePath = "C:\mezona\Data analysis\DEPI Data Analysis\Technical\PowerBI Project\project two\not finished power bi\Ship_Mode_SLA.csv" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 805c62d9-51e7-4c4c-8350-05b8ff75786e
+
+	annotation PBI_ResultType = Text
+
+/// Incremental refresh window start boundary (Power BI convention)
+expression RangeStart = #datetime(2015, 1, 1, 0, 0, 0) meta [IsParameterQuery=true, Type="DateTime", IsParameterQueryRequired=true]
+	lineageTag: 49185487-4bf5-4f92-878b-85a50af12d76
+
+	annotation PBI_ResultType = DateTime
+
+/// Incremental refresh window end boundary (Power BI convention)
+expression RangeEnd = #datetime(2021, 1, 1, 0, 0, 0) meta [IsParameterQuery=true, Type="DateTime", IsParameterQueryRequired=true]
+	lineageTag: 3d5acc21-e2e7-4db2-8f62-f87211f2f679
+
+	annotation PBI_ResultType = DateTime
+

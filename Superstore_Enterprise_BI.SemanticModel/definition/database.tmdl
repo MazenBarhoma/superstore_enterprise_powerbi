@@ -1,0 +1,4 @@
+/// Enterprise Superstore Analytics Star Schema Semantic Model
+database
+	compatibilityLevel: 1606
+

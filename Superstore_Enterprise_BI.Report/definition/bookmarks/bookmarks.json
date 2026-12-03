@@ -1,0 +1,16 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/bookmarksMetadata/1.0.0/schema.json",
+  "items": [
+    {
+      "displayName": "Trend View Toggle",
+      "name": "b0000000000000000010",
+      "children": [
+        "b102f8c4d9e341000001",
+        "b102f8c4d9e341000002"
+      ]
+    },
+    {
+      "name": "b102f8c4d9e341000003"
+    }
+  ]
+}

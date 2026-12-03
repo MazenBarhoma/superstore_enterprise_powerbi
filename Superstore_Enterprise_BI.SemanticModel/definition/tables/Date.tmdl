@@ -1,0 +1,139 @@
+/// Conformed calendar dimension covering 2016-2020 generated in Power Query M
+table Date
+	lineageTag: 9ccbf964-9eaa-42ee-b519-905d9888d2f1
+	dataCategory: Time
+
+	/// Calendar date key at day grain
+	column Date
+		dataType: dateTime
+		isUnique
+		isKey
+		formatString: yyyy-MM-dd
+		lineageTag: d955b7df-05a6-4305-a382-edc96c69db60
+		sourceColumn: Date
+
+	/// Calendar year number
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: a5b1b1a0-ef65-4720-9421-b0c1aa957ef6
+		summarizeBy: none
+		sourceColumn: Year
+
+	/// Numeric quarter (1-4) used for sorting Quarter
+	column 'Quarter Number'
+		dataType: int64
+		isHidden
+		lineageTag: 73aad7c2-4728-4b23-835d-89671dfe92a5
+		summarizeBy: none
+		sourceColumn: Quarter Number
+
+	/// Calendar quarter label (Q1-Q4)
+	column Quarter
+		dataType: string
+		lineageTag: 2dec9eef-35ea-44c1-b782-26851351196c
+		sourceColumn: Quarter
+		sortByColumn: 'Quarter Number'
+
+	/// Numeric month (1-12) used for sorting Month
+	column 'Month Number'
+		dataType: int64
+		isHidden
+		lineageTag: 3fce5901-199e-480f-8abd-8e1d53e046b4
+		summarizeBy: none
+		sourceColumn: Month Number
+
+	/// Full English month name
+	column Month
+		dataType: string
+		lineageTag: 27548055-eb82-4a16-bec2-d42530e0a452
+		sourceColumn: Month
+		sortByColumn: 'Month Number'
+
+	/// Three-letter English month abbreviation
+	column 'Month Short'
+		dataType: string
+		lineageTag: 825cf4dd-5f9c-4977-91e7-a834f78862f4
+		sourceColumn: Month Short
+		sortByColumn: 'Month Number'
+
+	/// Numeric YYYYMM key used for sorting Year-Month
+	column 'Year-Month Sort'
+		dataType: int64
+		isHidden
+		lineageTag: 03f2b051-9390-4cf8-98ce-75150699ac8a
+		summarizeBy: none
+		sourceColumn: Year-Month Sort
+
+	/// Year and month label (YYYY-MM) for chronological trend axes
+	column Year-Month
+		dataType: string
+		lineageTag: 6cc4e253-4ac2-49bb-a10a-0dc34b24a13d
+		sourceColumn: Year-Month
+		sortByColumn: 'Year-Month Sort'
+
+	/// Monday-based day of week number (1-7) used for sorting Day of Week
+	column 'Day of Week Number'
+		dataType: int64
+		isHidden
+		lineageTag: 3d007919-80b3-4bfa-bcb5-6134b2541d9f
+		summarizeBy: none
+		sourceColumn: Day of Week Number
+
+	/// Full English weekday name
+	column 'Day of Week'
+		dataType: string
+		lineageTag: 5c8ee2e6-47c6-486f-b2a2-759e8bd6ac41
+		sourceColumn: Day of Week
+		sortByColumn: 'Day of Week Number'
+
+	/// Indicates whether the calendar date falls on Saturday or Sunday (Yes/No)
+	column 'Is Weekend'
+		dataType: string
+		lineageTag: f4203f61-2e36-49d5-8d00-179d670d3e5d
+		sourceColumn: Is Weekend
+
+	/// Calendar drill-down hierarchy (Year -> Quarter -> Month -> Date)
+	hierarchy 'Calendar Hierarchy'
+		lineageTag: e8961895-fb3b-4695-8c93-6bc388c4e87e
+
+		level Year
+			lineageTag: 97d3dac1-a1f5-4308-9360-cbf9fa03da94
+			column: Year
+
+		level Quarter
+			lineageTag: 2df8cb86-9289-48a9-aac5-410eed641829
+			column: Quarter
+
+		level Month
+			lineageTag: b470ddb0-a6be-4ea4-9ed8-2c55b3a19536
+			column: Month
+
+		level Date
+			lineageTag: 0f889062-54c2-43a0-861e-0ddb8811f62f
+			column: Date
+
+	partition Date = m
+		mode: import
+		source =
+				let
+				    StartDate = #date(2016, 1, 1),
+				    EndDate = #date(2020, 12, 31),
+				    DayCount = Duration.Days(EndDate - StartDate) + 1,
+				    DateList = List.Dates(StartDate, DayCount, #duration(1, 0, 0, 0)),
+				    BaseTable = Table.FromList(DateList, Splitter.SplitByNothing(), {"Date"}),
+				    TypedDate = Table.TransformColumnTypes(BaseTable, {{"Date", type datetime}}),
+				    AddYear = Table.AddColumn(TypedDate, "Year", each Date.Year([Date]), Int64.Type),
+				    AddQuarterNum = Table.AddColumn(AddYear, "Quarter Number", each Date.QuarterOfYear([Date]), Int64.Type),
+				    AddQuarter = Table.AddColumn(AddQuarterNum, "Quarter", each "Q" & Number.ToText([Quarter Number]), type text),
+				    AddMonthNum = Table.AddColumn(AddQuarter, "Month Number", each Date.Month([Date]), Int64.Type),
+				    AddMonth = Table.AddColumn(AddMonthNum, "Month", each Date.MonthName([Date], "en-US"), type text),
+				    AddMonthShort = Table.AddColumn(AddMonth, "Month Short", each Text.Start(Date.MonthName([Date], "en-US"), 3), type text),
+				    AddYearMonthSort = Table.AddColumn(AddMonthShort, "Year-Month Sort", each [Year] * 100 + [Month Number], Int64.Type),
+				    AddYearMonth = Table.AddColumn(AddYearMonthSort, "Year-Month", each Text.From([Year]) & "-" & Text.PadStart(Text.From([Month Number]), 2, "0"), type text),
+				    AddDayOfWeekNum = Table.AddColumn(AddYearMonth, "Day of Week Number", each Date.DayOfWeek([Date], Day.Monday) + 1, Int64.Type),
+				    AddDayOfWeek = Table.AddColumn(AddDayOfWeekNum, "Day of Week", each Date.DayOfWeekName([Date], "en-US"), type text),
+				    AddIsWeekend = Table.AddColumn(AddDayOfWeek, "Is Weekend", each if [Day of Week Number] >= 6 then "Yes" else "No", type text)
+				in
+				    AddIsWeekend
+

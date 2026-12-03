@@ -1,0 +1,9 @@
+# Power BI local & cache files
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+
+# Local backups & OS clutter
+_backup/
+.DS_Store
+Thumbs.db
+*.tmp
